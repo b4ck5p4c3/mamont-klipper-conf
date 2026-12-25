@@ -98,6 +98,7 @@ remove_auto_backups(){
     -regextype sed -regex\
     "$config_folder/printer-[0-9]\{8\}_[0-9]\{6\}.cfg" \
     -exec rm -f {} \;
+  rm -fr "$config_folder/config_backups"
 }
 
 grab_version
