@@ -1,0 +1,17 @@
+/dts-v1/;
+/plugin/;
+/ {
+    model = "OrangePi Zero3";
+    compatible = "xunlong,orangepi-zero3", "allwinner,sun50i-h618";
+    fragment@0 {
+            target-path = "/";
+            __overlay__ {
+                    w1: onewire@0 {
+                            compatible = "w1-gpio";
+                            pinctrl-names = "default";
+                            gpios = <&pio 2 7 0>;
+                            status = "okay";
+                    };
+            };
+    };
+};

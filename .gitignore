@@ -1,1 +1,7 @@
 /.repo-access-token
+/.moonraker.conf.bkp
+/config-????????-??????.zip
+/moonraker-sql.db
+/moonraker.secrets
+/config_backups/
+.DS_Store

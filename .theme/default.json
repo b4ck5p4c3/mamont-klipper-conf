@@ -1,0 +1,104 @@
+{
+  "general": {
+    "printername": "Mamont",
+    "language": "en",
+    "dateFormat": "iso",
+    "timeFormat": "24hours"
+  },
+  "dashboard": {
+    "nonExpandPanels": {
+      "mobile": [
+        "machine-settings-panel",
+        "miscellaneous-panel",
+        "extruder-control-panel",
+        "toolhead-control-panel",
+        "macros-panel"
+      ]
+    }
+  },
+  "control": {
+    "hideDuringPrint": true,
+    "extruder": {
+      "feedrate": 5,
+      "feedamount": 10
+    }
+  },
+  "macros": {
+    "hiddenMacros": [
+      "SET_PAUSE_NEXT_LAYER",
+      "SET_PAUSE_AT_LAYER",
+      "GET_TIMELAPSE_SETUP",
+      "TIMELAPSE_TAKE_FRAME",
+      "HYPERLAPSE",
+      "TIMELAPSE_RENDER",
+      "TEST_STREAM_DELAY",
+      "PRIME_LINE",
+      "M702",
+      "M600",
+      "PRINT_START",
+      "PRINT_END",
+      "M900",
+      "NOZZLECLEAN"
+    ]
+  },
+  "uiSettings": {
+    "theme": "voron",
+    "logo": "#A033E9",
+    "primary": "#2196F3"
+  },
+  "view": {
+    "tempchart": {
+      "datasetSettings": {
+        "temperature_fan _controller_fan_01": {
+          "temperature": false,
+          "target": false,
+          "power": false
+        },
+        "temperature_fan _controller_fan_02": {
+          "temperature": false,
+          "target": false,
+          "power": false
+        },
+        "extruder": {
+          "temperature": true,
+          "target": true,
+          "power": false,
+          "color": "#EF5350"
+        },
+        "heater_bed": {
+          "temperature": true,
+          "target": true,
+          "power": false,
+          "color": "#42A5F5"
+        },
+        "temperature_sensor chamber": {
+          "temperature": true,
+          "color": "#FF9800"
+        },
+        "temperature_sensor frame": {
+          "temperature": false
+        },
+        "temperature_sensor orange_pi": {
+          "temperature": false
+        },
+        "temperature_sensor SB2040": {
+          "temperature": false
+        },
+        "temperature_sensor cartographer": {
+          "temperature": false
+        }
+      },
+      "hideMcuHostSensors": true,
+      "autoscale": true
+    },
+    "configfiles": {
+      "showHiddenFiles": false,
+      "hideBackupFiles": true,
+      "sortBy": "filename",
+      "sortDesc": false
+    },
+    "gcodefiles": {
+      "showHiddenFiles": false
+    }
+  }
+}

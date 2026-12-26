@@ -1,0 +1,11 @@
+#!/bin/sh
+# Local status only. Keep login usable even when the printer stack is down.
+state=$(curl -fsS --noproxy '*' --max-time 1 http://127.0.0.1:7125/printer/info 2>/dev/null |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["result"]["state"])' 2>/dev/null)
+case "$state" in
+    ready|startup|shutdown|error) ;;
+    *) state=unavailable ;;
+esac
+printf '\nMamont  /  Voron 2.4 250  /  Kalico %s\n' "$state"
+printf 'Orange Pi Zero 3  /  Debian %s  /  Linux %s\n' "$(cat /etc/debian_version)" "$(uname -r)"
+printf 'Mainsail  http://mamont.int.bksp.in/\n'
