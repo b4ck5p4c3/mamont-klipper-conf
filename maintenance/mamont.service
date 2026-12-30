@@ -1,0 +1,19 @@
+[Unit]
+Description=Mamont maintenance
+After=network.target
+
+[Service]
+User=bksp
+WorkingDirectory=/home/bksp
+ExecStart=/opt/mamont/mamont serve
+Environment=PYTHONDONTWRITEBYTECODE=1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/bksp/printer_data/config /home/bksp/.local/state/mamont
+PrivateTmp=yes
+UMask=0077
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

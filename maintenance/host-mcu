@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+image=/home/bksp/.local/state/mamont/host-mcu
+if [ ! -f "$image" ]; then
+    exec /usr/local/bin/klipper_mcu -r -I /tmp/klipper_host_mcu
+fi
+
+# The host MCU needs PH2 for part cooling and read access to the 1-Wire bus.
+chgrp gpio /dev/gpiochip1
+chmod g+rw /dev/gpiochip1
+if [ -L /tmp/klipper_host_mcu ]; then unlink /tmp/klipper_host_mcu; fi
+exec /usr/bin/setpriv --reuid=bksp --regid=bksp --init-groups --no-new-privs \
+    --bounding-set=-all --inh-caps=-all --ambient-caps=-all \
+    "$image" -r -I /tmp/klipper_host_mcu

@@ -1,0 +1,261 @@
+#!/usr/bin/python3
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import traceback
+import threading
+import socket
+import time
+import firmware as fw
+import sync
+import recovery
+
+os.umask(0o077)
+ROOT = Path(__file__).resolve().parent
+
+
+@contextmanager
+def lock():
+    fw.STATE.mkdir(parents=True, exist_ok=True)
+    with (fw.STATE / "lock").open("a") as f:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+building = False
+failed_source = None
+
+
+def latest():
+    manifest = max(fw.STATE.glob("build-*/manifest.json"),
+                   key=lambda path: path.stat().st_mtime, default=None)
+    return manifest.parent.name if manifest else None
+
+
+def progress(name):
+    global building
+    building = name
+
+
+def build_verified(source):
+    with fw.maintenance_window():
+        return compile_firmware(source)
+
+
+def compile_firmware(source):
+    global building, failed_source
+    building = "Preparing"
+    try:
+        fw.require(fw.query("printer/info")["software_version"] == source,
+                   "Wait for Kalico to finish restarting")
+        work = fw.build(progress)
+        progress("Verifying")
+        result = fw.review_build(work.name)
+        try:
+            recovery.prune()
+        except OSError:
+            traceback.print_exc()
+        failed_source = None
+        return result
+    except Exception:
+        failed_source = source
+        raise
+    finally:
+        building = False
+
+
+pending = fw.STATE / "update-pending"
+updating = False
+
+
+def update_event(message):
+    global updating, failed_source
+    if message.get("method") != "notify_update_response":
+        return
+    event = message["params"][0]
+    if event.get("application") != "full":
+        return
+    updating = not event["complete"]
+    if not updating and event["message"] == "Full Update Complete":
+        failed_source = None
+        pending.touch()
+        print("Full update complete. Firmware build queued.", flush=True)
+
+
+def listen():
+    global updating
+    while True:
+        try:
+            with socket.socket(socket.AF_UNIX) as sock:
+                sock.connect(str(fw.HOME / "printer_data/comms/moonraker.sock"))
+                print("Listening for Moonraker updates", flush=True)
+                buf = b""
+                while chunk := sock.recv(65536):
+                    *messages, buf = (buf + chunk).split(b"\x03")
+                    for msg in messages:
+                        update_event(json.loads(msg))
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            pass
+        updating = False
+        time.sleep(2)
+
+
+def auto_build():
+    while True:
+        time.sleep(10)
+        if updating:
+            continue
+        try:
+            with lock():
+                source = fw.source()
+                if source == failed_source:
+                    continue
+                last = latest()
+                if not pending.exists() and last and json.loads((fw.STATE / last / "manifest.json").read_text())["source"] == source:
+                    continue
+                if fw.query("printer/info").get("software_version") != source or not fw.status()["idle"]:
+                    continue
+                if fw.query("server/job_queue/status")["queued_jobs"]:
+                    continue
+                build_verified(source)
+                pending.unlink(missing_ok=True)
+        except (BlockingIOError, OSError, RuntimeError):
+            continue
+        except Exception:
+            traceback.print_exc()
+
+
+def snapshot():
+    try:
+        info = fw.status()
+    except (OSError, RuntimeError, KeyError, ValueError, TypeError):
+        try:
+            state = fw.query("printer/info")["state"]
+        except (OSError, KeyError, ValueError):
+            state = "unreachable"
+        info = dict(idle=False, boards={}, source=None, offline=True, state=state)
+    return dict(git=sync.review(), firmware=info, plan=None,
+                failed=bool(failed_source and info["source"] == failed_source),
+                queued=pending.exists() or updating)
+
+
+def execute(action, data):
+    if action == "status" and building:
+        return dict(snapshot(), building=building)
+    with lock():
+        if action == "status":
+            result = snapshot()
+            info = result["firmware"]
+            last = latest()
+            if info["idle"] and last and not result["failed"] and not result["queued"]:
+                try:
+                    result["plan"] = fw.review_build(last)
+                except (RuntimeError, OSError, ValueError, KeyError):
+                    pass
+            return result
+        if action == "fetch":
+            return sync.incoming()
+        if action in ("pull", "push"):
+            return sync.sync(action, data["token"], data.get("message", ""), data.get("tip", ""))
+        if action == "build":
+            fw.require(not updating, "Wait for Update all to finish")
+            result = build_verified(fw.ready()["source"])
+            pending.unlink(missing_ok=True)
+            return result
+        if action == "prepare":
+            name = data["build"]
+            return fw.review_build(name)
+        if action == "flash":
+            fw.require(not updating and not pending.exists(), "Wait for the new build")
+            fw.require(data.get("confirm") is True and isinstance(data.get("token"), str),
+                       "Review and confirm the update first")
+            with fw.maintenance_window():
+                return dict(boards=fw.update(data["build"], data["token"]))
+        raise ValueError("Invalid action")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, code, body, mime="application/json"):
+        self.send_response(code)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self'; default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/recovery":
+            items = [dict(id=root.name, source=info["source"]) for root, info, _ in recovery.builds()]
+            return self.send(200, json.dumps(items).encode())
+        if self.path.startswith("/recovery/") and self.path.endswith(".zip"):
+            try:
+                content = recovery.archive(self.path[10:-4])
+            except (OSError, RuntimeError, ValueError):
+                return self.send(404, b"{}")
+            return self.send(200, content, "application/zip")
+        if self.path != "/":
+            return self.send(404, b"{}")
+        self.send(200, (ROOT / "index.html").read_bytes(), "text/html")
+
+    def do_POST(self):
+        if self.path != "/api" or self.headers.get("X-Mamont-Request") != "1":
+            return self.send(403, b'{"error":"Access denied"}')
+        try:
+            n = int(self.headers.get("Content-Length", 0))
+            fw.require(0 < n <= 2048, "Invalid request")
+            data = json.loads(self.rfile.read(n))
+            result = execute(data["action"], data)
+        except BlockingIOError:
+            return self.send(409, b'{"error":"Another operation is running"}')
+        except RuntimeError as err:
+            return self.send(409, json.dumps(dict(error=str(err))).encode())
+        except Exception:
+            traceback.print_exc()
+            return self.send(500, b'{"error":"Operation failed. Inspect the service log before retrying."}')
+        self.send(200, json.dumps(result).encode())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("group", choices=["git", "firmware", "serve"])
+    parser.add_argument("action", nargs="?")
+    parser.add_argument("value", nargs="?")
+    args = parser.parse_args()
+    if args.group == "serve":
+        server = ThreadingHTTPServer(("127.0.0.1", 8765), Handler)
+        fw.STATE.mkdir(parents=True, exist_ok=True)
+        threading.Thread(target=listen, daemon=True).start()
+        threading.Thread(target=auto_build, daemon=True).start()
+        server.serve_forever()
+    with lock():
+        if args.group == "git":
+            review = sync.review()
+            print(review["head"], *review["files"], sep="\n")
+            if args.action == "status":
+                return
+            print(review["diff"])
+            if args.action == "diff":
+                return
+            fw.require(args.action in ("push", "pull"), "Use status, diff, pull or push")
+            inc = sync.incoming()
+            print(inc["summary"])
+            fw.require(input("Type " + args.action + " to confirm: ") == args.action, "Cancelled")
+            sync.sync(args.action, review["token"], args.value or "", inc["tip"])
+        elif args.action == "status":
+            print(json.dumps(fw.status(), indent=2))
+        elif args.action == "build":
+            print(build_verified(fw.ready()["source"])["build"])
+        elif args.action == "update" and args.value:
+            with fw.maintenance_window():
+                fw.update(args.value)
+        else:
+            parser.error("Use status, build or update BUILD_ID")
+
+
+if __name__ == "__main__":
+    main()

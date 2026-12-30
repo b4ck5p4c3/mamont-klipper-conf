@@ -17,14 +17,13 @@
 
 ## Usage
 
-### Apply configuration changes
+### Configuration and firmware
 
-1. Wait until the printer is idle and cold. Back up `~/printer_data/config`, the Moonraker database and secrets.
-2. Compare the files with `~/printer_data/config` on Mamont. Copy only the changed configuration files. Preserve the printer’s current `SAVE_CONFIG` block in [printer.cfg](printer.cfg).
-3. Restart the affected service. Check [Mainsail](http://mamont.int.bksp.in/) for errors and confirm all four MCUs are connected. Restore the backup if startup fails.
+Use [Maintenance](maintenance/README.md) in Mainsail to review and publish tested printer changes, pull updates and build MCU firmware. Keep the current calibration in the `SAVE_CONFIG` block of [printer.cfg](printer.cfg). After pulling, review the changes before restarting affected services.
 
 ### Dependencies
 
+- Install [Maintenance](maintenance/README.md) before loading this configuration. The installer places the print guard in Kalico’s plugins directory.
 - Keep the links to `mainsail-config/mainsail.cfg` and `moonraker-timelapse/klipper_macro/timelapse.cfg`. Install the Moonraker timelapse component as well.
 - Under `klipper/klippy/plugins`, link `autotune_tmc.py`, `motor_constants.py` and `motor_database.cfg` from klipper_tmc_autotune. Link eddy-ng as `probe_eddy_ng`.
 - Set `notifications.print_done_url` to the full Apprise URL in [Moonraker secrets](https://moonraker.readthedocs.io/en/latest/configuration/#secrets) at `~/printer_data/moonraker.secrets` with mode 0600. Omit the `[notifier print_done]` section on hosts without notifications.

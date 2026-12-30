@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mamont maintenance</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#121212;color:#eee;font:15px/1.5 Roboto,system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:16px;display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+section{min-width:0;background:#212326;border:1px solid #ffffff14;border-radius:12px;overflow:hidden;box-shadow:0 2px 6px #0003}
+header,footer,.row,form{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+header{background:#292c30;padding:12px 18px;min-height:62px}
+h2{font-size:18px;font-weight:500;margin:0}
+a,button{color:#74bfff;text-decoration:none}
+button,input{font:inherit;border:0;border-radius:7px;padding:9px 13px}
+button{background:transparent;cursor:pointer;font-size:14px;font-weight:500}
+button:hover{background:#ffffff0b}
+button:disabled{opacity:.42;cursor:default}
+.primary{background:#1769aa;color:white}
+.primary:enabled:hover{background:#1976d2}
+input{flex:1;min-width:150px;background:#1a1a1a;color:inherit;border:1px solid #666}
+.row,footer,form,details,output{padding:12px 16px;border-top:1px solid #ffffff17}
+.board{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:12px;padding:13px 18px;border-top:1px solid #ffffff12}
+.dot{width:9px;height:9px;background:currentColor;border-radius:50%}
+#health,#count{font-size:13px;border-radius:16px;padding:4px 10px;background:#ffffff0b}
+#count{color:#b6dbff}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 16px;font-size:14px;border-top:1px solid #ffffff17}
+nav a:hover{text-decoration:underline}
+nav a:after{content:" ↗";opacity:.7}
+#build{background:#2196f31f}
+#archives a{display:block;padding:9px 0;font-size:14px}
+#order{padding:0 16px 10px;font-size:14px;overflow-wrap:anywhere}
+#files{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+#files code{background:#ffffff0c;padding:3px 7px;border-radius:5px}
+summary{padding:4px 0}
+button:focus-visible,summary:focus-visible{outline:2px solid #74bfff}
+@media(max-width:480px){form>*{width:100%}footer{gap:4px}button{padding:10px 8px}}
+#versions{white-space:pre-wrap;overflow-wrap:anywhere}
+details form,details footer{padding:12px 0 0;border:none}
+summary{cursor:pointer;color:#90caf9}
+code,pre{font:13px/1.6 ui-monospace,monospace}
+pre{overflow:auto;max-height:42vh;margin:8px 0 0;background:#181818;padding:10px;border-radius:4px}
+small{display:block;color:#b8b8b8;font-size:13px}
+output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#b8dafa}
+output:empty,[hidden]{display:none}
+.ok,.added{color:#81d6a5}.old,.removed{color:#ffa997}
+@media(max-width:940px){main{grid-template-columns:1fr;padding:10px;gap:12px}}
+</style>
+<main>
+<section>
+<header><h2>Configuration</h2><span id="count"></span></header>
+<div class="row"><a href="https://github.com/b4ck5p4c3/mamont-klipper-conf" target="_blank" rel="noopener">mamont-klipper-conf</a><a id="commit"><code id="head"></code></a></div>
+
+<details id="review" hidden><summary id="summary"></summary><div id="files"></div><pre id="diff"></pre>
+<form id="publish" hidden><input id="message" required maxlength="160" placeholder="Commit message" aria-label="Commit message"><button class="primary">Commit &amp; push</button></form></details>
+<footer><button id="refresh">Refresh</button><button id="pull" disabled>Pull from main</button></footer>
+<output id="git" role="status">Reading configuration…</output>
+<nav aria-label="Printer sources">
+<a href="https://github.com/b4ck5p4c3/mamont-klipper-conf/commits/main/">History</a>
+<a href="https://github.com/b4ck5p4c3/orca-profiles">OrcaSlicer profiles</a>
+<a href="https://wiki.bksp.in/s/public/doc/mamont-WFchH823Zv">Wiki</a>
+</nav>
+</section>
+<section>
+<header><h2>Firmware</h2><span id="health"></span></header>
+<div id="boards"></div>
+<details><summary>Version details</summary><pre id="versions"></pre></details>
+<footer><button id="build" disabled>Rebuild &amp; verify</button><button id="flash" disabled>Flash firmware</button></footer>
+<small id="order" hidden></small>
+<output id="firmware" role="status"></output>
+<details id="recovery"><summary>Recovery</summary>
+<small>Verified build files for manual recovery. Check the controller and version before use.</small>
+<div id="archives"></div></details>
+<nav aria-label="Firmware sources">
+<a href="https://github.com/KalicoCrew/kalico">Kalico</a>
+<a href="https://github.com/Arksine/katapult">Katapult</a>
+<a href="https://github.com/vvuk/eddy-ng">Eddy-NG</a>
+<a href="https://github.com/b4ck5p4c3/mamont-klipper-conf/tree/main/firmware-build-config">Build configs</a>
+</nav>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const text = (id, value) => { el(id).textContent = value }
+const devices = {
+  Octopus:['Mainboard MCU','BTT Octopus'],
+  SB2040:['Toolhead MCU','FLY SB2040 V3'],
+  Cartographer:['Probe','Cartographer V3'],
+  OrangePi:['Host MCU','Orange Pi Zero 3']
+}
+document.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'})
+let current, tip, verified, retry, running = false
+function showPlan(plan) {
+  verified = plan?.boards.length ? plan : null
+  el('order').hidden = !verified
+  el('flash').classList.toggle('primary',!!verified)
+  text('flash',verified ? 'Flash firmware ('+verified.boards.length+')' : 'Flash firmware')
+  text('order',verified ? verified.boards.map(name=>devices[name][0]).join(' → ') : '')
+
+}
+el('recovery').ontoggle = async () => {
+  if (!el('recovery').open) return
+  text('archives','Checking files…')
+  try {
+    const files = await (await fetch('./recovery')).json()
+    text('archives', files.length ? '' : 'No verified builds available.')
+    for (const file of files) {
+      const link = document.createElement('a')
+      link.href = './recovery/'+file.id+'.zip'
+      link.download = file.id+'.zip'
+      link.textContent = file.source+' · '+file.id+'.zip'
+      el('archives').append(link)
+    }
+  } catch {text('archives','Could not read the build archive.')}
+}
+async function api(action, params={}) {
+  const response = await fetch('./api', {
+    method:'POST', headers:{'X-Mamont-Request':'1','Content-Type':'application/json'},
+    body:JSON.stringify({action,...params})
+  })
+  const result = await response.json()
+  if (!response.ok) throw Error(result.error || 'Request failed')
+  return result
+}
+function controls(busy) {
+  document.querySelectorAll('button').forEach(button => button.disabled = busy || !current)
+  el('refresh').disabled = busy
+  if (busy || !current) return
+  const {git,firmware} = current
+  if (current.building) {controlsForBuild(); return}
+  el('flash').disabled = !verified || !firmware.idle
+  el('pull').disabled = !git.safe || !tip || !firmware.idle || !!git.files.length || tip === git.head
+  el('build').disabled = !firmware.idle || (current.queued && !current.failed)
+  el('publish').querySelector('button').disabled = !firmware.idle || !git.safe
+}
+function controlsForBuild() {
+  for (const id of ['flash','build','pull']) el(id).disabled = true
+  el('publish').querySelector('button').disabled = true
+}
+function showProgress(stage) {
+  const role = devices[stage]?.[0]
+  text('health',role ? 'Building · '+role : stage)
+}
+async function refresh() {
+  if (!current) {
+    text('health','Checking…')
+    text('count','Checking…')
+  }
+  clearTimeout(retry)
+  current = null
+  const state = await api('status')
+  showPlan(null)
+  text('firmware','')
+  current = state
+  const {git,firmware} = current
+  tip = null
+  el('commit').href = 'https://github.com/b4ck5p4c3/mamont-klipper-conf/commit/'+git.head
+  text('head','main · '+git.head.slice(0,8))
+  el('review').hidden = !git.files.length
+  if (!git.files.length) el('review').open = false
+  const n = git.files.length
+  text('count', n ? n + (n === 1 ? ' changed file' : ' changed files') : 'No edits')
+  text('summary',git.safe ? 'Review changes' : 'Review files')
+  el('files').replaceChildren(...git.files.map(file => {
+    const name = document.createElement('code')
+    name.textContent = file.startsWith('?? ') ? file.slice(3)+' · untracked' : file.slice(3)
+    return name
+  }))
+  el('diff').replaceChildren()
+  for (const line of git.diff.split('\n')) {
+    const span = document.createElement('span')
+    span.className = line.startsWith('+')?'added':line.startsWith('-')?'removed':''
+    span.textContent = line+'\n'
+    el('diff').append(span)
+  }
+  el('publish').hidden = !git.files.length || !git.safe
+  el('versions').parentElement.hidden = !!firmware.offline
+  if (firmware.offline) {
+    el('boards').replaceChildren()
+    text('health','Unavailable')
+    el('health').className = 'old'
+    text('firmware','Kalico state: '+firmware.state+'. Controller versions unavailable. Check Machine logs before recovery.')
+    return ''
+  }
+  const versions = ['Kalico  '+firmware.source]
+  el('boards').replaceChildren()
+  let mismatches = 0
+  for (const [name,[role,hardware]] of Object.entries(devices)) {
+    const board = firmware.boards[name]
+    if (board?.version !== firmware.source) versions.push(role+'  '+(board?.version || 'Unknown'))
+    const row = document.createElement('div')
+    const title = document.createElement('div')
+    const model = document.createElement('small')
+    const status = document.createElement('span')
+    row.className = 'board'
+    model.textContent = hardware
+    title.append(role,model)
+    const match = !!board?.version && board.version === firmware.source
+    if (!match) mismatches++
+    status.className = match ? 'ok' : 'old'
+    status.textContent = match ? 'Match' : board?.version ? 'Mismatch' : 'Unknown'
+    const dot = document.createElement('span')
+    dot.className = 'dot '+status.className
+    row.append(dot,title)
+    if (!match) row.append(status)
+    el('boards').append(row)
+  }
+  text('versions',versions.join('\n'))
+  if (state.building) {
+    showProgress(state.building)
+    el('health').className = ''
+    retry = setTimeout(()=>run('git',refresh),5000)
+    return ''
+  }
+  showPlan(current.plan)
+  el('health').className = mismatches ? 'old' : 'ok'
+  text('health',mismatches ? mismatches+(mismatches===1?' update':' updates') : 'Versions match')
+  text('firmware',current.failed ? 'Automatic build failed. Rebuild to retry.' :
+    current.queued ? 'Build queued. Waiting for the update to finish and the printer to be idle.' :
+    !firmware.idle ? 'Waiting for a cool, idle printer and saved calibration.' :
+    verified ? 'Update ready. Confirm at the printer.' :
+    !current.plan ? 'Waiting for a verified build.' : '')
+  if (current.queued && !current.failed) retry = setTimeout(()=>run('git',refresh),15000)
+  if (current.queued && !current.failed) return ''
+  if (!git.safe) return 'Local review required before sync.'
+  try {
+    const remote = await api('fetch')
+    tip = remote.tip
+    if (tip === git.head) return 'On the latest commit of main.'
+    return git.files.length ? 'Review local edits before pulling.' : remote.summary
+  } catch {return 'Remote unavailable. Refresh to retry.'}
+}
+async function run(id, fn) {
+  if (running) return
+  running = true
+  controls(true)
+  text(id,'')
+  try { text(id,await fn()) }
+  catch (error) {
+    if (id === 'firmware') text('health','Check required')
+    if (!current) {
+      text('health','Unavailable')
+      el('health').className = 'old'
+      text('count','Unavailable')
+    }
+    text(id,error.message)
+  }
+  finally { running = false; controls(false) }
+}
+el('refresh').onclick = () => run('git',refresh)
+el('publish').onsubmit = event => {
+  event.preventDefault()
+  const message = el('message').value.trim()
+  if (!message) return
+  if (!current || !el('review').open) return
+  if (!confirm('Publish these changes to main?')) return
+  run('git',async()=>{
+    await api('push',{message,token:current.git.token})
+    el('message').value = ''
+    await refresh()
+    return 'Published to main.'
+  })
+}
+el('pull').onclick = () => {
+  if (!confirm('Pull '+tip.slice(0,8)+' without restarting services?')) return
+  run('git',async()=>{
+    await api('pull',{tip,token:current.git.token})
+    await refresh()
+    return 'Pulled. Review before restarting services.'
+  })
+}
+el('build').onclick = () => run('firmware',async()=>{
+  text('health','Building…')
+  text('firmware','')
+  showPlan(null)
+  const poll = setInterval(async()=>{
+    try {
+      const state = await api('status')
+      if (running && state.building) showProgress(state.building)
+    } catch { /* The build request reports the final result. */ }
+  },5000)
+  try {
+    showPlan(await api('build'))
+  } finally { clearInterval(poll) }
+  text('health',verified ? 'Update ready' : 'Versions match')
+  return ''
+})
+el('flash').onclick = () => {
+  const plan = verified
+  if (!plan || !confirm('Flash '+el('order').textContent+'? Kalico will stop. Confirm you are at the printer with recovery equipment. Keep power connected.')) return
+  run('firmware',async()=>{
+    showPlan(null)
+    text('firmware','Updating controllers… Keep power connected.')
+    const result = await api('flash',{build:plan.build,token:plan.token,confirm:true})
+    await refresh()
+    return result.boards.length ? 'Update complete. All controllers verified.' : 'No update needed.'
+  })
+}
+run('git',refresh)
+</script>
+</html>
