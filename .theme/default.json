@@ -7,14 +7,164 @@
   },
   "dashboard": {
     "nonExpandPanels": {
+      "desktop": [
+        "extruder-control-panel"
+      ],
       "mobile": [
-        "machine-settings-panel",
-        "miscellaneous-panel",
         "extruder-control-panel",
-        "toolhead-control-panel",
-        "macros-panel"
+        "toolhead-control-panel"
+      ],
+      "tablet": [
+        "extruder-control-panel"
+      ],
+      "widescreen": [
+        "extruder-control-panel"
       ]
-    }
+    },
+    "mobileLayout": [
+      {
+        "name": "webcam",
+        "visible": true
+      },
+      {
+        "name": "temperature",
+        "visible": true
+      },
+      {
+        "name": "miscellaneous",
+        "visible": true
+      },
+      {
+        "name": "macros",
+        "visible": true
+      },
+      {
+        "name": "toolhead-control",
+        "visible": true
+      },
+      {
+        "name": "extruder-control",
+        "visible": true
+      },
+      {
+        "name": "machine-settings",
+        "visible": false
+      },
+      {
+        "name": "miniconsole",
+        "visible": false
+      }
+    ],
+    "tabletLayout1": [
+      {
+        "name": "webcam",
+        "visible": true
+      },
+      {
+        "name": "toolhead-control",
+        "visible": true
+      },
+      {
+        "name": "extruder-control",
+        "visible": true
+      },
+      {
+        "name": "macros",
+        "visible": true
+      },
+      {
+        "name": "machine-settings",
+        "visible": false
+      }
+    ],
+    "tabletLayout2": [
+      {
+        "name": "temperature",
+        "visible": true
+      },
+      {
+        "name": "miscellaneous",
+        "visible": true
+      },
+      {
+        "name": "miniconsole",
+        "visible": true
+      }
+    ],
+    "desktopLayout1": [
+      {
+        "name": "webcam",
+        "visible": true
+      },
+      {
+        "name": "toolhead-control",
+        "visible": true
+      },
+      {
+        "name": "extruder-control",
+        "visible": true
+      },
+      {
+        "name": "macros",
+        "visible": true
+      },
+      {
+        "name": "machine-settings",
+        "visible": false
+      }
+    ],
+    "desktopLayout2": [
+      {
+        "name": "temperature",
+        "visible": true
+      },
+      {
+        "name": "miscellaneous",
+        "visible": true
+      },
+      {
+        "name": "miniconsole",
+        "visible": true
+      }
+    ],
+    "widescreenLayout1": [
+      {
+        "name": "webcam",
+        "visible": true
+      },
+      {
+        "name": "miscellaneous",
+        "visible": true
+      }
+    ],
+    "widescreenLayout2": [
+      {
+        "name": "temperature",
+        "visible": true
+      },
+      {
+        "name": "miniconsole",
+        "visible": true
+      }
+    ],
+    "widescreenLayout3": [
+      {
+        "name": "toolhead-control",
+        "visible": true
+      },
+      {
+        "name": "extruder-control",
+        "visible": true
+      },
+      {
+        "name": "macros",
+        "visible": true
+      },
+      {
+        "name": "machine-settings",
+        "visible": false
+      }
+    ]
   },
   "control": {
     "hideDuringPrint": true,
@@ -63,33 +213,38 @@
           "temperature": true,
           "target": true,
           "power": false,
-          "color": "#EF5350"
+          "color": "#FF7066"
         },
         "heater_bed": {
           "temperature": true,
           "target": true,
           "power": false,
-          "color": "#42A5F5"
+          "color": "#FFB44C"
         },
         "temperature_sensor chamber": {
           "temperature": true,
-          "color": "#FF9800"
+          "color": "#50D4AC"
         },
         "temperature_sensor frame": {
-          "temperature": false
+          "temperature": true,
+          "color": "#65BBFF"
         },
-        "temperature_sensor orange_pi": {
-          "temperature": false
+        "temperature_sensor host_cpu": {
+          "temperature": true,
+          "color": "#B69AFF"
         },
-        "temperature_sensor SB2040": {
-          "temperature": false
+        "temperature_sensor toolhead_mcu": {
+          "temperature": true,
+          "color": "#F28CBE"
         },
-        "temperature_sensor cartographer": {
-          "temperature": false
+        "temperature_sensor bed_probe": {
+          "temperature": true,
+          "color": "#E8D66A"
         }
       },
-      "hideMcuHostSensors": true,
-      "autoscale": true
+      "hideMcuHostSensors": false,
+      "autoscale": true,
+      "hideMonitors": false
     },
     "configfiles": {
       "showHiddenFiles": false,
@@ -98,7 +253,89 @@
       "sortDesc": false
     },
     "gcodefiles": {
-      "showHiddenFiles": false
+      "showHiddenFiles": false,
+      "hideMetadataColumns": [
+        "filament_name",
+        "filament_type",
+        "size",
+        "last_print_duration",
+        "slicer",
+        "filament_total"
+      ],
+      "sortBy": "modified",
+      "sortDesc": true,
+      "countPerPage": 25
+    },
+    "extruder": {
+      "showTools": true,
+      "showExtrusionFactor": true,
+      "showPressureAdvance": false,
+      "showFirmwareRetraction": false,
+      "showExtruderControl": true
     }
+  },
+  "navigation": {
+    "entries": [
+      {
+        "type": "route",
+        "title": "Dashboard",
+        "visible": true,
+        "position": 10
+      },
+      {
+        "type": "route",
+        "title": "Webcam",
+        "visible": true,
+        "position": 20
+      },
+      {
+        "type": "route",
+        "title": "G-Code Files",
+        "visible": true,
+        "position": 30
+      },
+      {
+        "type": "route",
+        "title": "History",
+        "visible": true,
+        "position": 40
+      },
+      {
+        "type": "route",
+        "title": "Timelapse",
+        "visible": true,
+        "position": 50
+      },
+      {
+        "type": "route",
+        "title": "Console",
+        "visible": true,
+        "position": 60
+      },
+      {
+        "type": "route",
+        "title": "Heightmap",
+        "visible": true,
+        "position": 70
+      },
+      {
+        "type": "route",
+        "title": "Machine",
+        "visible": true,
+        "position": 80
+      },
+      {
+        "type": "link",
+        "title": "Maintenance",
+        "visible": true,
+        "position": 90
+      },
+      {
+        "type": "route",
+        "title": "G-Code Viewer",
+        "visible": false,
+        "position": 100
+      }
+    ]
   }
 }
